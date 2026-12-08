@@ -1,94 +1,102 @@
 
 
-# OPM Federal Workforce Data Pipeline
+# OPM Federal Workforce Data Pipeline & BI Analytics
 
-An automated, reproducible pipeline that collects the U.S. Office of Personnel Management (OPM) federal workforce datasets (**Accessions**, **Separations**, **Employment**) for **2022 to 2026**, cleans them, and stores them in this repository, one folder per dataset and year, so they can be reviewed and reused.
+An end-to-end, reproducible data engineering and business intelligence pipeline that collects U.S. Office of Personnel Management (OPM) federal workforce datasets (**Employment**, **Accessions**, and **Separations**) from **January 2022 to August 2026**, profiles and cleans **~125.49M raw records**, aggregates them for analytical performance, models them into a **Star Schema**, and delivers actionable workforce insights through an interactive **Power BI** executive dashboard.
 
 - **Source:** [data.opm.gov API](https://data.opm.gov/get-data/api-access)
-- **Period covered:** January 2022 to August 2026 (the latest month OPM had published when this was built)
+- **Coverage:** January 2022 – August 2026 (56 months per dataset, 168 Parquet files total)
 - **Team:** NHA-5 (S2-105)
 
 ---
 
-## Table of contents
+## Table of Contents
 
-1. [What this project does](#1-what-this-project-does)
-2. [Architecture](#2-architecture)
-3. [Data source](#3-data-source)
-4. [Repository structure](#4-repository-structure)
-5. [Data layout and file naming](#5-data-layout-and-file-naming)
-6. [Cleaning rules](#6-cleaning-rules)
-7. [Ingestion with GitHub Actions](#7-ingestion-with-github-actions)
-8. [Running locally](#8-running-locally)
-9. [Verification](#9-verification)
-10. [Design decisions](#10-design-decisions)
-11. [Troubleshooting](#11-troubleshooting)
-12. [Security notes](#12-security-notes)
-13. [Limitations and next steps](#13-limitations-and-next-steps)
-
----
-
-## 1. What this project does
-
-1. **Pulls** monthly Parquet files from the OPM API, one file per dataset per month.
-2. **Cleans** every file with one shared function (consistent column names, placeholders turned into `NULL`, proper data types, traceability columns).
-3. **Stores** the cleaned files in this Git repository under `datasets/`, organized by year and dataset, so the work can be reviewed by the instructor and the team.
-4. **Updates quickly:** files that already exist are skipped, so running the pipeline again only downloads and cleans new months.
+1. [Project Overview &amp; Business Questions](#1-project-overview--business-questions)
+2. [End-to-End Architecture](#2-end-to-end-architecture)
+3. [Data Source &amp; Scale](#3-data-source--scale)
+4. [Repository Structure](#4-repository-structure)
+5. [Automated Ingestion (GitHub Actions)](#5-automated-ingestion-github-actions)
+6. [Data Profiling &amp; Cleaning Rules](#6-data-profiling--cleaning-rules)
+7. [BI Aggregation &amp; Power Query](#7-bi-aggregation--power-query)
+8. [Star Schema Data Model](#8-star-schema-data-model)
+9. [DAX Measures &amp; Calculated Columns](#9-dax-measures--calculated-columns)
+10. [Power BI Dashboard Structure](#10-power-bi-dashboard-structure)
+11. [Key Observations &amp; Business Insights](#11-key-observations--business-insights)
+12. [Running Locally &amp; Verification](#12-running-locally--verification)
+13. [Design Decisions](#13-design-decisions)
+14. [Troubleshooting &amp; Security](#14-troubleshooting--security)
+15. [Limitations &amp; Next Steps](#15-limitations--next-steps)
 
 ---
 
-## 2. Architecture
+## 1. Project Overview & Business Questions
+
+### What This Pipeline Does
+
+1. **Ingests:** Automatically pulls monthly Parquet files from the public OPM API via GitHub Actions without relying on local disk space or bandwidth.
+2. **Profiles & Cleans:** Applies 20 documented cleaning rules using Python (`Pandas` & `DuckDB`), generating a 210-field Data Dictionary and interactive HTML profiling reports.
+3. **Aggregates for BI:** Compresses the 123M-row `Employment` dataset down to ~12M rows across 8 core analytical dimensions without losing numerical precision.
+4. **Models & Visualizes:** Connects cleaned and aggregated Parquet datasets into a 9-dimension **Star Schema** in Power BI to answer executive workforce questions.
+
+### Core Business Questions Answered
+
+- **Workforce Size & Growth (`Overview` & `Employment`):** Is the federal workforce expanding or shrinking between 2022 and 2026, what is the cumulative net change (`Net Change`), and which agencies hold the largest headcount?
+- **Attrition, Turnover & Exits (`Separations`):** What are the monthly and annual turnover rates (`Turnover %`), which agencies experience the highest attrition, what drives exits, and how heavily did the **Deferred Resignation Program (`DRP`)** impact 2025 separations?
+- **Tenure & Early-Career Retention (`Separations`):** At what career stage do employees leave—is attrition higher among new hires (`Under 1` year) or retirement-eligible staff (`20+` years)?
+- **Hiring Efficiency & Seasonality (`Accessions`):** Are agencies hiring fast enough to replace exits (`Hire to Separation Ratio`), what are the primary hiring sources and target age brackets, and when did hiring freezes occur?
+- **Demographic & Retirement Risk (`Employment`):** What is the occupational, educational, and supervisory composition of the workforce, and how exposed are agencies to upcoming retirements (`Pct 55+`)?
+- **Compensation & Geography (`Pay & Geography`):** How has average basic pay (`Avg Pay`) evolved, is there a pay gap between new hires and incumbents (`Pay Gap New Hires vs All`), and how is the workforce distributed across U.S. states (`DimState`)?
+
+---
+
+## 2. End-to-End Architecture
 
 ```mermaid
 flowchart LR
-  A["OPM API<br/>data.opm.gov"] --> B["GitHub Actions<br/>download + clean"]
-  B --> C[("Git repository<br/>datasets/year/Type")]
+  A["OPM Public API<br/>data.opm.gov"] --> B["GitHub Actions<br/>fetch_to_repo.py + clean_lib.py"]
+  B --> C[("Git Repository<br/>datasets/year/Type (Parquet)")]
+  C --> D["Profiling & BI Prep<br/>DuckDB + aggregate_employment.py"]
+  D --> E["Power BI Star Schema<br/>3 Facts + 9 Dimensions + DAX"]
 ```
-
-The download and cleaning run on GitHub's servers (GitHub Actions), so nothing depends on the disk space or internet speed of a personal computer. The cleaned files are committed back to the repository.
 
 ---
 
-## 3. Data source
+## 3. Data Source & Scale
 
-The pipeline uses the public OPM API. No API key is required.
+The pipeline queries the public OPM REST API (no API key required):
 
 - **List files:** `GET https://data.opm.gov/api/v1/files/{dataset}?current=true&year={YYYY}`
-  returns, for each month, `filename`, `year`, `month`, `version`, `current`, `publishDate`.
-- **Download a file:** `GET https://data.opm.gov/api/v1/files/{dataset}/{year}/{month}/{version}/download`
-  returns a Parquet file.
+- **Download file:** `GET https://data.opm.gov/api/v1/files/{dataset}/{year}/{month}/{version}/download`
 
-Datasets (`{dataset}` is lowercase in the API):
-
-| Dataset         | Meaning                                                                | Approx. raw size per month (per OPM) |
-| --------------- | ---------------------------------------------------------------------- | ------------------------------------ |
-| `accessions`  | People who joined the federal workforce (new hires, transfers in, ...) | 60 KB to 1 MB                        |
-| `separations` | People who left (resignation, retirement, transfer out, ...)           | 100 KB to 4 MB                       |
-| `employment`  | Snapshot of the whole workforce for the month                          | 26 MB to 75 MB                       |
-
-Notes about the data:
-
-- The data is **anonymized**: there is no employee identifier. Each row is one person described by attributes (agency, grade, occupation, age bracket, ...).
-- Some fields are **redacted** by OPM for privacy and security (mostly for the Department of Defense). They appear as `REDACTED` in the source.
-- Files are **versioned** (`..._202201_4` means version 4). The pipeline always requests the current version (`current=true`).
+| Dataset                   | Description                                                 | Raw Size / Month | Raw Records (56 Mos)   | Cleaned Records        |
+| :------------------------ | :---------------------------------------------------------- | :--------------- | :--------------------- | :--------------------- |
+| **`employment`**  | Monthly snapshot of the entire federal workforce            | 26 MB – 75 MB   | 123,078,484            | 119,026,386            |
+| **`accessions`**  | Entries into federal service (new hires, transfers in)      | 60 KB – 1 MB    | 1,167,556              | 1,063,537              |
+| **`separations`** | Exits from federal service (quits, retirements, DRP)        | 100 KB – 4 MB   | 1,240,407              | 1,240,407              |
+| **Total**           | **168 Monthly Parquet Files (210 Documented Fields)** | —               | **~125,486,447** | **~121,330,330** |
 
 ---
 
-## 4. Repository structure
+## 4. Repository Structure
 
-```
+```text
 .
 ├── .github/
 │   └── workflows/
-│       └── fetch-to-repo.yml        # pipeline: download, clean, commit
+│       └── fetch-to-repo.yml           # Automated ingestion, cleaning, and commit pipeline
 ├── datasets/
 │   └── <year>/<Type>/<type>_<YYYYMM>_<version>.parquet
-├── docs/                            # project documents (proposal, literature review, requirements)
+├── docs/                               # Data Dictionary (210 fields), profiling reports, proposals
 ├── scripts/
 │   ├── ingestion/
-│   │   ├── fetch_to_repo.py         # downloads + cleans files from the OPM API
-│   │   └── clean_lib.py             # the shared cleaning function
-│   └── bronze/ silver/ gold/        # other team components (not covered here)
+│   │   ├── fetch_to_repo.py            # Incremental API downloader
+│   │   └── clean_lib.py                # Shared 20-rule cleaning library
+│   └── analytics/
+│       └── aggregate_employment.py     # Pre-aggregation script for Power BI performance
+├── powerbi/
+│   ├── GRADUTION PROJECT.pbip          # Power BI Project file (Report + SemanticModel)
+│   └── opm_theme.json                  # Custom report color palette and styling
 ├── requirements.txt
 ├── .gitignore
 ├── LICENSE
@@ -97,102 +105,142 @@ Notes about the data:
 
 ---
 
-## 5. Data layout and file naming
+## 5. Automated Ingestion (GitHub Actions)
 
-```
-datasets/
-├── 2022/
-│   ├── Accessions/accessions_202201_4.parquet ... accessions_202212_4.parquet
-│   ├── Employment/employment_202201_4.parquet ... employment_202212_4.parquet
-│   └── Separations/separations_202201_4.parquet ... separations_202212_4.parquet
-├── 2023/ ... 2025/
-└── 2026/                            # January to August
-```
+Workflow `.github/workflows/fetch-to-repo.yml` ("Fetch OPM data to repo") runs on GitHub servers via **Actions → Run workflow** with three inputs: `dataset`, `years` (`2022-2026`), and `months` (`1-12`, `1-6`, `7-12`).
 
-File names follow `<dataset>_<YYYYMM>_<version>.parquet`.
+- **Incremental Execution:** Existing files are skipped automatically, making re-runs fast and idempotent.
+- **File Size Guardrail:** Fails the workflow if any Parquet file exceeds **95 MB** (preventing GitHub's 100 MB push rejection).
+- **Batched Commits:** Compresses outputs using `zstd` and commits one year per push (`Employment` is split into `1-6` and `7-12` runs due to file size).
 
-Expected file counts: **12 per dataset per year for 2022 to 2025**, and **8 for 2026**, so **56 files per dataset**.
+### Recommended Run Order
 
----
-
-## 6. Cleaning rules
-
-All cleaning is in `scripts/ingestion/clean_lib.py` (`clean(df, meta)`), and every dataset goes through the same function.
-
-| Rule                     | Detail                                                                                                                                              |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Column names             | trimmed, lowercased, non-alphanumeric characters replaced with `_`                                                                                |
-| Text values              | leading and trailing spaces removed                                                                                                                 |
-| Placeholders to `NULL` | `INVALID`, `*`, `REDACTED`, and empty strings (case-insensitive)                                                                              |
-| `UNKNOWN`              | kept as is, because it is a real category in the source data                                                                                        |
-| Numbers                  | `count` becomes an integer; `annualized_adjusted_basic_pay` and `length_of_service_years` become floats                                       |
-| Dates                    | `appointment_not_to_exceed_date` and `service_computation_date_leave` become dates                                                              |
-| Codes                    | all `*_code` columns and `grade` stay as **text**, so leading zeros are not lost (for example occupational series `0545`, grade `05`) |
-| Added columns            | `data_year`, `data_month`, `source_file` identify which file every row came from                                                              |
-| Duplicates               | **not removed** (see below)                                                                                                                   |
-
-Rules that apply to a column only apply if the column exists in that dataset.
-
-### Why duplicate rows are kept
-
-In the Accessions file for January 2022 there are 25,546 rows and the `count` column equals 1 on every row, so the sum of `count` equals the row count (25,546). About 2,000 rows are identical to another row, but because the data has no person identifier, identical rows are different people who share the same attributes. Removing them would undercount hires, so they are kept.
-
-### Why many columns contain `NULL`
-
-Some columns (for example pay, duty station, bargaining unit) are empty for a large share of rows because the source marks them `REDACTED`. This is a property of the source, not a processing error. Mention it when interpreting results.
+| Run     | Dataset         | Years              | Months                 |
+| :------ | :-------------- | :----------------- | :--------------------- |
+| 1       | `accessions`  | `2022-2026`      | `1-12`               |
+| 2       | `separations` | `2022-2026`      | `1-12`               |
+| 3 – 12 | `employment`  | One year at a time | `1-6`, then `7-12` |
 
 ---
 
-## 7. Ingestion with GitHub Actions
+## 6. Data Profiling & Cleaning Rules
 
-Workflow: `.github/workflows/fetch-to-repo.yml` ("Fetch OPM data to repo"). It is started manually from the **Actions** tab (**Run workflow**) and has three inputs:
+All datasets pass through `clean(df, meta)` in `scripts/ingestion/clean_lib.py` and are profiled using **Pandas**, **DuckDB**, and **Plotly** (covering 190 categorical and 8 numerical profiles):
 
-| Input       | Options                                         | Purpose                |
-| ----------- | ----------------------------------------------- | ---------------------- |
-| `dataset` | `accessions`, `separations`, `employment` | which dataset to fetch |
-| `years`   | `2022` to `2026`, or `2022-2026`          | which year(s)          |
-| `months`  | `1-12`, `1-6`, `7-12`                     | which months           |
-
-What each run does:
-
-1. Checks out the repository and sets up Python.
-2. Runs `scripts/ingestion/fetch_to_repo.py`, which for every month in range:
-   - skips the file if it already exists (so runs are incremental and safe to repeat),
-   - downloads the Parquet file, cleans it with `clean_lib.py`, and writes it (zstd compression) to `datasets/<year>/<Type>/`.
-3. **Checks file sizes** and fails if any file is larger than 95 MB (GitHub rejects files over 100 MB).
-4. **Commits and pushes one year at a time**, so no single push is too large.
-
-The script reads its range from environment variables: `YEAR_FROM`, `YEAR_TO`, `MONTH_FROM`, `MONTH_TO` (defaults: 2022 to 2026, months 1 to 12).
-
-### Recommended run order
-
-| Run     | dataset     | years              | months         |
-| ------- | ----------- | ------------------ | -------------- |
-| 1       | accessions  | 2022-2026          | 1-12           |
-| 2       | separations | 2022-2026          | 1-12           |
-| 3 to 12 | employment  | one year at a time | 1-6, then 7-12 |
-
-Wait for each run to finish before starting the next, so two runs do not push at the same time. Employment is split into small runs because its files are large.
-
-### Monthly updates
-
-OPM publishes monthly. To get a new month, run the workflow again for the dataset and year. Existing files are skipped, so only the new month is downloaded. A monthly `schedule:` trigger can be added to the workflow to automate this.
+| Rule Category                           | Implementation Detail                                                                                                                                                                                         |
+| :-------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Column & Text Standardization** | Lowercased column names, non-alphanumeric characters replaced with `_`, leading/trailing whitespace trimmed.                                                                                                |
+| **Placeholders & Redactions**     | `INVALID`, `*`, `REDACTED`, and empty strings converted to `NULL` (case-insensitive).                                                                                                                 |
+| **Valid Unknowns**                | `UNKNOWN` is preserved as-is because it represents an explicit source category.                                                                                                                             |
+| **Code Preservation**             | All `*_code` fields and `grade` are kept as **Text** to preserve leading zeros (e.g., series `0545`, grade `05`).                                                                               |
+| **Numeric & Date Casting**        | `count` cast to `Int64`; `annualized_adjusted_basic_pay` and `length_of_service_years` to `Float64`; dates parsed cleanly (`appointment_not_to_exceed_date`, `service_computation_date_leave`). |
+| **Traceability**                  | Added `data_year`, `data_month`, and `source_file` metadata columns to every row.                                                                                                                       |
+| **Version Selection**             | Selected the highest available file version (`current=true`) per month without mixing versions.                                                                                                             |
+| **No Deduplication**              | Identical rows are **kept**—the source has no `employee_id`, so identical attribute rows represent distinct individuals.                                                                             |
 
 ---
 
-## 8. Running locally
+## 7. BI Aggregation & Power Query
 
-The pipeline can also be run on a personal computer (useful for testing one month).
+1. **Pre-Aggregation (`aggregate_employment.py`):**
+   - Because `Employment` contains ~123M rows, a Python script groups records across 8 core dimensions (`agency`, `age_bracket`, `education_level_bracket`, `occupational_category`, `supervisory_status`, `work_schedule`, `veteran_indicator`, `duty_station_state`) and pre-calculates sums for `count`, `pay_total`, `pay_count`, and `los_total`.
+   - Reduces table size to **~12M rows** (`employment_agg.parquet`) with zero loss of aggregation accuracy.
+2. **Power Query Transformations:**
+   - Loads `Employment` (aggregated), `Accessions` (23 core columns), and `Separations` (22 core columns; excludes `duty_station_state` as it is completely `NULL` in the source).
+   - Generates a unified `period` date column (first day of each month) and enforces strict data types.
+
+---
+
+## 8. Star Schema Data Model
+
+The Power BI semantic model follows a **Star Schema** with **One-to-Many (`1:*`)**, single-direction relationships (26 active relationships total). Fact tables never connect directly to each other; all cross-filtering flows through 9 shared dimension tables:
+
+- **`DimDate`:** Full calendar table (`2022–2026`) marked as the official Date Table (`Year`, `Month No`, `Month` sorted by `Month No`, and `Year-Month` sorted by `YearMonthKey`).
+- **8 Unified DAX Dimensions:** Built via `DISTINCT(FILTER(UNION(...), NOT ISBLANK(...)))` across the fact tables to eliminate blank keys and ensure unified slicing:
+  - `DimAgency`
+  - `DimAgeBracket`
+  - `DimEducation`
+  - `DimOccupationalCategory`
+  - `DimSupervisoryStatus`
+  - `DimWorkSchedule`
+  - `DimVeteran`
+  - `DimState` *(linked to `Employment` and `Accessions` only)*
+
+---
+
+## 9. DAX Measures & Calculated Columns
+
+### Calculated Columns
+
+- `Service Band` *(Separations)*: Groups `length_of_service_years` into 6 ordered tenure brackets (`1) Under 1` through `6) 20+`).
+- `YearMonthKey` *(DimDate)*: Integer key (`YYYYMM`) for chronological axis sorting.
+
+### Core DAX Measures
+
+- **Workforce & Movement:**
+  - `Headcount`: Point-in-time snapshot pulling the latest available month in the active filter context (`MAX(Employment[period])`) rather than summing across months.
+  - `Avg Headcount`, `Headcount Prev Year`, `Headcount YoY %`
+  - `Accessions`, `Separations`, `Net Change` (`[Accessions] - [Separations]`), `Hire to Separation Ratio`
+- **Turnover & Special Exits:**
+  - `Turnover %`, `Annualized Turnover %`, `Avg Monthly Separations`
+  - `DRP Separations` & `DRP Share %`: Isolates exits linked to the Deferred Resignation Program (`drp_indicator = "Y"`).
+- **Demographics & Compensation:**
+  - `Pct 55+` (retirement eligibility risk), `Veteran %`, `Avg Service Years`
+  - `Avg Pay`, `Avg Pay New Hires`, and `Pay Gap New Hires vs All`
+
+---
+
+## 10. Power BI Dashboard Structure
+
+Synced slicers (`Year` and `Agency`) filter across 5 analytical report pages:
+
+1. **`Overview`:** Executive KPIs (`Headcount`, `Accessions`, `Separations`, `Net Change`, `Turnover %`, `Headcount YoY %`) and monthly trendlines for headcount, inflows vs. outflows, net change, and turnover.
+2. **`Separations`:** Breakdown by separation category, top 10 agencies by exits, age distribution, tenure brackets (`Service Band`), and monthly exits overlaid with `DRP Share %`.
+3. **`Accessions`:** Hiring trends, appointment sources, top hiring agencies, hire-to-separation ratios by agency, and new-hire demographics (age & education).
+4. **`Employment` (Workforce Demographics):** KPIs (`Headcount`, `Pct 55+`, `Veteran %`, `Avg Service Years`), age distribution, education levels, occupational treemap, work schedule donut, supervisory status, and top 10 agencies.
+5. **`Pay & Geography`:** Average pay trendlines, new-hire vs. incumbent pay gap by occupation, top-paying agencies, and U.S. state distribution map (`DimState`).
+
+---
+
+## 11. Key Observations & Business Insights
+
+### Technical & Data Engineering Takeaways
+
+1. **Anonymized Snapshots Require No Deduplication:** Because there is no `employee_id`, identical rows represent distinct people sharing the same attributes; deduplicating would severely undercount headcount and movements.
+2. **Expected vs. Redacted Nulls:** Large shares of `NULL` values stem from source redactions (`REDACTED` for DoD privacy/security) or non-applicable fields (such as appointment end dates on permanent roles or blank states in `Separations`), rather than pipeline errors.
+3. **Point-in-Time Snapshot Logic:** Summing monthly `Employment` rows across a year inflates headcount by 12x; using `MAX(Employment[period])` in DAX ensures accurate end-of-period headcount reporting.
+
+### Key Workforce Findings (Jan 2022 – Aug 2026)
+
+1. **Two Distinct Workforce Eras (Expansion Followed by Contraction):**
+   - **2022 – Late 2024:** Steady growth from **2.15M** employees to a peak of **2.31M**.
+   - **2025 – August 2026:** Sharp contraction bringing headcount down to **2.02M**, resulting in a cumulative net loss of **-73K** employees.
+2. **September 2025 Exit Surge & DRP Impact:**
+   - Exits spiked above **100K in a single month** (September 2025).
+   - **80%** of September 2025 separations were driven by the **Deferred Resignation Program (`DRP`)**.
+3. **2025 Hiring Freeze & Broken Seasonality:**
+   - Historical summer hiring peaks (July–August in 2022–2024) broke down in **February–March 2025**, where hiring dropped below **5K/month** before beginning a gradual recovery in 2026.
+4. **High Early-Tenure Attrition (`Under 1` Year):**
+   - Outside of retirement-age staff (`20+` years of service), new hires with **less than 1 year of tenure (`Under 1`)** represent the second-largest separating group, signaling onboarding and early-retention challenges.
+5. **Agency & Occupational Concentration:**
+   - **Largest Agency:** The **Department of Veterans Affairs** leads all federal agencies with **~450K** employees.
+   - **Dominant Roles & Hiring Demographics:** `ADMINISTRATIVE` (**37.8%**) and `PROFESSIONAL` (**28.7%**) roles account for two-thirds of the workforce, while new hiring heavily targets the **25–29** age bracket to offset retirement risk in the **55+** cohort.
+
+---
+
+## 12. Running Locally & Verification
+
+### Local Setup
 
 ```powershell
-git clone https://github.com/nhahub/NHA-5-105.git
+git clone [https://github.com/nhahub/NHA-5-105.git](https://github.com/nhahub/NHA-5-105.git)
 cd NHA-5-105
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install pandas pyarrow requests
+python -m pip install pandas pyarrow requests duckdb
 ```
 
-Fetch one dataset for a range of months (the defaults are 2022 to 2026 and months 1 to 12):
+### Run Incremental Fetch
 
 ```powershell
 $env:YEAR_FROM = '2022'; $env:YEAR_TO = '2022'
@@ -200,15 +248,13 @@ $env:MONTH_FROM = '1';   $env:MONTH_TO = '3'
 python scripts/ingestion/fetch_to_repo.py accessions
 ```
 
-On Linux or macOS use `export YEAR_FROM=2022` and so on. Run it from the repository root so the output goes to `datasets/`. Do not commit large Employment files from a personal computer; use the GitHub Actions workflow for that (see section 11).
+### Run Employment Pre-Aggregation for Power BI
 
----
+```powershell
+python scripts/analytics/aggregate_employment.py
+```
 
-## 9. Verification
-
-Check that every dataset has the expected number of files.
-
-PowerShell:
+### Verify File Counts
 
 ```powershell
 Get-ChildItem datasets -Recurse -Filter *.parquet |
@@ -216,71 +262,39 @@ Get-ChildItem datasets -Recurse -Filter *.parquet |
   Select-Object Name, Count
 ```
 
-Linux or macOS:
-
-```bash
-find datasets -name '*.parquet' | cut -d/ -f2,3 | sort | uniq -c
-```
-
-Expected: **12 files** for each dataset in 2022, 2023, 2024 and 2025, and **8 files** in 2026.
-
-To check the contents of a file, open it in Python:
-
-```python
-import pandas as pd
-
-df = pd.read_parquet("datasets/2022/Accessions/accessions_202201_4.parquet")
-print(df.shape)
-print(df.dtypes)
-print(df["count"].sum(), len(df))   # for Accessions, these two numbers match
-```
+*Expected output:* **12 files** per dataset for `2022–2025` and **8 files** per dataset for `2026`.
 
 ---
 
-## 10. Design decisions
+## 13. Design Decisions
 
-| Decision                                    | Reason                                                                |
-| ------------------------------------------- | --------------------------------------------------------------------- |
-| Parquet files, not CSV                      | compact, typed, fast; the source already provides Parquet             |
-| Cleaning in one shared function             | identical rules for every dataset and month                           |
-| Placeholders become `NULL`                | `NULL` is the correct way to represent "no value" in analysis tools |
-| Codes kept as text                          | preserves leading zeros that are part of the code                     |
-| Duplicates kept                             | rows are people, not records to deduplicate (section 6)               |
-| Existing files are skipped                  | updates are fast and runs are safe to repeat                          |
-| One year per commit                         | keeps each push small enough for GitHub                               |
-| Employment processed in small runs          | large files and long download time                                    |
-| Download and cleaning run on GitHub Actions | no dependence on local disk space or internet speed                   |
+| Decision                                  | Rationale                                                                                        |
+| :---------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| **Parquet over CSV**                | Preserves schema/data types, compresses heavily, and supports columnar reads in DuckDB/Power BI. |
+| **Retaining Duplicate Rows**        | No `employee_id` exists; identical rows represent distinct people sharing attributes.          |
+| **Pre-Aggregating `Employment`**  | Cuts row count by ~90% (123M → 12M) for fast Power BI imports without losing metric accuracy.   |
+| **Point-in-Time `Headcount` DAX** | Prevents inflated sums when viewing multi-month or annual timeframes.                            |
+| **GitHub Actions Ingestion**        | Eliminates local bandwidth/storage bottlenecks and keeps commits under GitHub's 100 MB limit.    |
 
 ---
 
-## 11. Troubleshooting
+## 14. Troubleshooting & Security
 
-| Symptom                                                                          | Cause and fix                                                                                                                                 |
-| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ModuleNotFoundError: No module named 'pandas'` (or `pyarrow`, `requests`) | the package is not installed in the active virtual environment. Run `python -m pip install pandas pyarrow requests` with the venv activated |
-| `git push` rejected, `non-fast-forward`                                      | the remote has newer commits. Run `git pull --no-rebase origin main` and push again                                                         |
-| `git push` fails with HTTP 408                                                 | the push is too large. Do not commit `datasets/` from a local machine; use the workflow                                                     |
-| Workflow step **Check file sizes** fails                                   | a file is larger than 95 MB. Split the file or use Git LFS                                                                                    |
-| Workflow shows `python: can't open file ...`                                   | the script path in `fetch-to-repo.yml` must be `scripts/ingestion/fetch_to_repo.py`                                                       |
-| Script prints `No data` for a month                                            | OPM has not published that month yet                                                                                                          |
+- **Troubleshooting:**
+  - `HTTP 408 / Push Rejected`: Never commit large `Employment` files from a local machine; use the GitHub Actions workflow.
+  - `ArrowMemoryError`: Ensure `aggregate_employment.py` runs month-by-month rather than loading all 56 `Employment` files into RAM simultaneously.
+  - `Missing Months`: If the script prints `No data`, OPM has not yet published that reporting month.
+- **Security:**
+  - No API keys, credentials, or connection strings are stored in this repository. `.env` and `profiles.yml` are excluded via `.gitignore`.
 
 ---
 
-## 12. Security notes
+## 15. Limitations & Next Steps
 
-- No passwords, keys, or connection strings are stored in the repository.
-- Files such as `profiles.yml` and `.env` are listed in `.gitignore`.
-- The workflow only needs permission to write to this repository (`contents: write`).
-
----
-
-## 13. Limitations and next steps
-
-- **Coverage:** the data stops at the latest month OPM has published (August 2026 at the time of writing). Re-run the workflow to add new months.
-- **Versions:** OPM may republish a month as a new version. The pipeline downloads the current version of each month when it first sees it and does not replace a file it already has.
-- **Redaction:** columns marked `REDACTED` in the source are `NULL` here and cannot be recovered.
-- **Repository size:** the Employment files add up to several GB. Every clone downloads them, and the size cannot be reduced later without rewriting history.
-- **Planned:** a monthly schedule for the workflow, aggregated Employment tables, and downstream cleaned and analytics layers built on top of the files in `datasets/`.
+- **Partial 2026 Coverage:** Data runs through **August 2026**; full-year comparisons against 2022–2025 must account for the 8-month window.
+- **Source Redactions:** Fields marked `REDACTED` by OPM (notably DoD duty stations/pay and `Separations` states) remain `NULL` and cannot be recovered.
+- **No Longitudinal Person Tracking:** Because records are anonymized monthly snapshots/events, individual employee career paths cannot be tracked across months.
+- **Planned Enhancements:** Add a monthly `schedule:` cron trigger to `.github/workflows/fetch-to-repo.yml` to automate ongoing OPM releases.
 
 ---
 

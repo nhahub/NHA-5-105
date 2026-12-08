@@ -1,0 +1,15 @@
+relationship 2f6b86f4-d340-4829-88f1-baf4dbcc423b
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'merged datasets'.'Date accessed'
+	toColumn: LocalDateTable_d5c6ef73-c050-4a87-9bc7-6edf7b6f1c51.Date
+
+relationship e89210ce-674d-4c54-a405-27e83a61c06e
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'merged datasets'.'Date modified'
+	toColumn: LocalDateTable_ffdc4f95-f129-4e49-84b7-21e49d1ff9f0.Date
+
+relationship c91fac83-18c0-4436-84f4-0978349e701e
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'merged datasets'.'Date created'
+	toColumn: LocalDateTable_1232dc31-853b-402c-880b-784e5238f62c.Date
+

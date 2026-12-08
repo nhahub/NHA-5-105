@@ -1,0 +1,79 @@
+table 'merged datasets'
+	lineageTag: c0a6cd5b-ea38-4d65-ae09-b30f18c82148
+
+	column Name
+		dataType: string
+		lineageTag: 52abcc08-b737-4a93-87ab-1594e1b63677
+		summarizeBy: none
+		sourceColumn: Name
+
+		annotation SummarizationSetBy = Automatic
+
+	column Extension
+		dataType: string
+		lineageTag: 0b453992-b114-4d9f-9429-5a759ac88419
+		summarizeBy: none
+		sourceColumn: Extension
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Date accessed'
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: ca59380b-a01e-4635-b8c1-adf27d767105
+		summarizeBy: none
+		sourceColumn: Date accessed
+
+		variation Variation
+			isDefault
+			relationship: 2f6b86f4-d340-4829-88f1-baf4dbcc423b
+			defaultHierarchy: LocalDateTable_d5c6ef73-c050-4a87-9bc7-6edf7b6f1c51.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Date modified'
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: ac9e327c-6919-4ce0-aafa-c8854b5b0cc6
+		summarizeBy: none
+		sourceColumn: Date modified
+
+		variation Variation
+			isDefault
+			relationship: e89210ce-674d-4c54-a405-27e83a61c06e
+			defaultHierarchy: LocalDateTable_ffdc4f95-f129-4e49-84b7-21e49d1ff9f0.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Date created'
+		dataType: dateTime
+		formatString: General Date
+		lineageTag: 373590dd-5260-44b9-adfb-031077623e6a
+		summarizeBy: none
+		sourceColumn: Date created
+
+		variation Variation
+			isDefault
+			relationship: c91fac83-18c0-4436-84f4-0978349e701e
+			defaultHierarchy: LocalDateTable_1232dc31-853b-402c-880b-784e5238f62c.'Date Hierarchy'
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Folder Path'
+		dataType: string
+		lineageTag: db793019-9801-4a5e-82bf-c1524930d88f
+		summarizeBy: none
+		sourceColumn: Folder Path
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'merged datasets' = m
+		mode: import
+		source =
+				let
+				  Source = Folder.Files("D:\NHA-5-105\datasets\merged datasets")
+				in
+				  Source
+
+	annotation PBI_ResultType = Table
+
