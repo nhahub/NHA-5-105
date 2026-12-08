@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Workforce & HR Analytics – DEPI Graduation Project</title>
+<style>
+:root{--navy:#101B35;--blue:#2878FF;--cyan:#36D6E7;--gray:#F3F5F9;--red:#E5484D;--mut:#5B6785}
+*{box-sizing:border-box;margin:0;padding:0}
+@page{size:297mm 420mm;margin:0}
+body>*{flex-shrink:0}body{width:1123px;height:1587px;background:var(--gray);font-family:"Segoe UI",Helvetica,Arial,sans-serif;color:var(--navy);padding:22px 34px;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.hdr{flex:none;background:var(--navy);border-radius:18px;padding:26px 32px;color:#fff;display:flex;justify-content:space-between;align-items:center;position:relative;overflow:hidden}
+.hdr:after{content:"";position:absolute;right:-60px;top:-80px;width:300px;height:300px;border-radius:50%;background:radial-gradient(var(--blue),transparent 70%);opacity:.55}
+.tag{color:var(--cyan);font-size:12px;letter-spacing:2px;font-weight:700}
+h1{font-size:31px;line-height:1.12;margin:6px 0 8px}
+.sub{font-size:13px;color:#C6D2EE;max-width:760px;line-height:1.45}
+.badge{z-index:1;text-align:right;font-size:12px;color:#C6D2EE;line-height:1.6}
+.badge b{color:#fff;font-size:14px}
+.row{display:grid;gap:10px}
+.card{background:#fff;border-radius:14px;padding:15px 17px;box-shadow:0 2px 8px rgba(16,27,53,.06)}
+.num{display:inline-block;background:var(--blue);color:#fff;border-radius:6px;font-size:11px;font-weight:700;padding:2px 7px;margin-right:7px}
+h2{font-size:14px;font-weight:700;margin-bottom:7px;display:flex;align-items:center}
+p,li{font-size:11.5px;line-height:1.5;color:#2B3757}
+ul{padding-left:15px}
+.kpi{background:var(--navy);color:#fff;border-radius:14px;padding:14px 16px;border-bottom:4px solid var(--cyan)}
+.kpi .v{font-size:34px;font-weight:800;line-height:1.1}.kpi .l{font-size:11px;color:var(--cyan);font-weight:700;letter-spacing:1px}
+.kpi small{font-size:10px;color:#AEBBDA}
+.kpi.neg{border-color:var(--red)}
+.ins{font-size:11px;color:var(--blue);font-weight:600;margin-top:7px;line-height:1.4}
+.ct{font-size:12.5px;font-weight:700;margin-bottom:6px}
+.hb{display:grid;grid-template-columns:118px 1fr 36px;align-items:center;gap:6px;margin:4px 0;font-size:10px}
+.hb .t{background:#E9EEF8;border-radius:4px;height:13px}.hb .t i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--blue),var(--cyan))}
+.hb span:last-child{font-weight:700;text-align:right}
+.cols{display:flex;align-items:flex-end;gap:8px;height:150px;padding-top:6px}
+.cols div{flex:1;text-align:center;font-size:9.5px;display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.cols i{display:block;background:linear-gradient(180deg,var(--cyan),var(--blue));border-radius:4px 4px 0 0;margin-bottom:3px}
+.cols b{font-size:10px}
+.foot{font-size:9.5px;color:var(--mut);line-height:1.4}
+.dark{background:var(--navy);color:#fff}.dark h2,.dark p,.dark li{color:#fff}
+.dark .num{background:var(--cyan);color:var(--navy)}
+.chip{display:inline-block;background:rgba(54,214,231,.15);color:var(--cyan);border:1px solid var(--cyan);border-radius:20px;padding:3px 11px;font-size:11px;margin:3px 4px 0 0;font-weight:600}
+.leg{font-size:10px;line-height:1.75}.leg i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+</style></head><body>
+
+<div class="hdr"><div style="z-index:1"><div class="tag">DIGITAL EGYPT PIONEERS INITIATIVE · رواد مصر الرقمية</div>
+<h1>Workforce &amp; HR Analytics:<br>Hiring, Attrition and Headcount Trends</h1>
+<div class="sub">An interactive Power BI solution that tracks how a large US federal workforce changed from 2022 to Q3 2026, and what drove the sharp 2025 decline.</div></div>
+<div class="badge"><b>Graduation Project</b><br>Data Analysis Track<br>Team: [add names] · Supervisor: [add]</div></div>
+
+<div class="row" style="grid-template-columns:1fr 1fr 1fr">
+<div class="card"><h2><span class="num">1</span>Problem Statement</h2><p>Large employers can't manage what they can't see. Leaders need one view of <b>who joins, who leaves, why, and where</b>, to spot workforce risk before it becomes a staffing crisis.</p></div>
+<div class="card"><h2><span class="num">2</span>Objectives</h2><ul><li>Track headcount, accessions, separations and turnover</li><li>Explain <b>why</b> and <b>where</b> people leave</li><li>Profile the workforce by age, agency, occupation and role</li></ul></div>
+<div class="card"><h2><span class="num">3</span>Dataset Overview</h2><ul><li><b>Scope:</b> agency-level federal workforce records</li><li><b>Period:</b> Jan 2022 – 2026 (monthly / quarterly)</li><li><b>Dimensions:</b> agency, age group, tenure band, separation reason, accession category, occupation, supervisory status</li></ul></div>
+</div>
+
+<div class="row" style="grid-template-columns:repeat(5,1fr)">
+<div class="kpi"><div class="l">HEADCOUNT</div><div class="v">2M</div><small>Total workforce</small></div>
+<div class="kpi"><div class="l">ACCESSIONS</div><div class="v">1M</div><small>Hires &amp; transfers in</small></div>
+<div class="kpi"><div class="l">SEPARATIONS</div><div class="v">1M</div><small>Exits &amp; transfers out</small></div>
+<div class="kpi neg"><div class="l">NET CHANGE</div><div class="v">−73K</div><small>Accessions minus separations</small></div>
+<div class="kpi"><div class="l">TURNOVER %</div><div class="v">56%</div><small>As shown on dashboard*</small></div>
+</div>
+
+<div class="row" style="grid-template-columns:1.75fr 1fr">
+<div class="card"><div class="ct"><span class="num">4</span>Quarterly Net Change (K employees), 2022–2026</div>
+<svg id="nc" viewBox="0 20 640 170" width="100%"></svg>
+<div class="ins">▶ The workforce grew through 2024, then shrank every quarter from Q1 2025, with a sharp drop of about −130K in Q3 2025.</div></div>
+<div class="card"><div class="ct"><span class="num">5</span>Headcount by Occupational Category</div>
+<div style="display:flex;align-items:center;gap:12px"><div id="dn" style="width:130px;height:130px;border-radius:50%;position:relative;flex:none"><div style="position:absolute;inset:26px;background:#fff;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px">2M</div></div>
+<div class="leg" id="dl"></div></div>
+<div class="ins">▶ Administrative and Professional roles make up about two-thirds (66.5%) of headcount.</div></div>
+</div>
+
+<div class="row" style="grid-template-columns:1fr 1fr 1fr">
+<div class="card"><div class="ct"><span class="num">6</span>Separations by Reason (M)</div><div id="rs"></div><div class="ins">▶ Quits are the #1 reason for leaving, ahead of voluntary retirement.</div></div>
+<div class="card"><div class="ct">Separations by Tenure Band (M)</div><div class="cols" id="tn"></div><div class="ins">▶ Staff with 20+ years of service leave most, followed by those with under 1 year.</div></div>
+<div class="card"><div class="ct">Top Agencies by Separations (M)</div><div id="ag"></div><div class="ins">▶ Veterans Affairs has the most exits, about 0.2M.</div></div>
+</div>
+
+<div class="row" style="grid-template-columns:1fr 1fr 1fr">
+<div class="card"><div class="ct"><span class="num">7</span>Accessions by Category (M)</div><div id="ac"></div><div class="ins">▶ Competitive and excepted-service new hires dominate; transfers are minor.</div></div>
+<div class="card"><div class="ct">Accessions by Age Group (K)</div><div class="cols" id="aa"></div><div class="ins">▶ Hiring peaks at ages 25–29 and falls steadily with age.</div></div>
+<div class="card"><div class="ct">Top Agencies by Headcount (M)</div><div id="hc"></div><div class="ins">▶ VA is also the largest employer (~0.45M).</div></div>
+</div>
+
+<div class="row" style="grid-template-columns:1.25fr 1fr">
+<div class="card dark"><h2><span class="num">8</span>Key Insights</h2><ul>
+<li><b>Net loss of 73K</b> over the period, as separations outpaced accessions.</li>
+<li><b>2025 shock:</b> the biggest quarterly drop (≈ −130K, Q3 2025) coincides with spikes in turnover and in monthly separations, including the DRP share line.</li>
+<li><b>Voluntary exits lead:</b> quits and voluntary retirement are the top two reasons.</li>
+<li><b>Experience drain:</b> 20+ year tenure and ages 60–64 are the largest separation groups.</li>
+<li><b>Concentration:</b> VA leads on headcount, separations and hiring ratio.</li></ul></div>
+<div class="card"><h2><span class="num">9</span>Recommendations</h2><ul>
+<li>Run <b>knowledge-transfer</b> and succession plans for 20+ year and 60+ staff.</li>
+<li>Study <b>quit drivers</b> with exit surveys, with priority on high-exit agencies like VA.</li>
+<li>Time hiring to <b>replace losses</b> after large one-off exit programs.</li>
+<li>Keep <b>early-career pipelines</b> (ages 25–34) strong.</li></ul>
+<div class="foot" style="margin-top:5px">Proposed from the dashboard findings; they need validation with full data.</div></div>
+</div>
+
+<div class="row" style="grid-template-columns:1fr 1fr 1fr">
+<div class="card"><h2><span class="num">10</span>Data Preparation</h2><p>Visible in the model: ordered tenure and age bands, custom measures (Net Change, Turnover %, Hire-to-Separation Ratio, DRP Share %), and "(Blank)" / "No data reported" categories kept in the data.</p></div>
+<div class="card"><h2><span class="num">11</span>Business Value</h2><p>One self-service dashboard with <b>5 pages</b> (Home, Overview, Separations, Accessions, Workforce) and Agency / Year-Quarter filters. It turns raw records into decisions on retention and hiring.</p></div>
+<div class="card dark"><h2><span class="num">12</span>Tools</h2><span class="chip">Power BI Desktop</span><span class="chip">DAX</span><span class="chip">Power Query</span><span class="chip">Data Modeling</span></div>
+</div>
+<div class="foot">*Turnover % is as displayed on the dashboard; confirm its formula before the defense. Chart values for bars are read from the dashboard visuals and are approximate (≈); KPI cards and the donut use labelled values. Source: project Power BI dashboard.</div>
+
+<script>
+const $=id=>document.getElementById(id);
+// net change
+const q=[];for(let y=2022;y<=2026;y++)for(let k=1;k<=4;k++)if(!(y==2026&&k==4))q.push(`Q${k}'${String(y).slice(2)}`);
+const nc=[0,15,40,-10,25,38,25,0,18,30,8,-3,-25,-45,-130,-35,-37,3,8];
+const s=$('nc'),W=640,zero=60,sc=0.45,bw=24,gap=33.3;let h='';
+h+=`<line x1="0" x2="640" y1="${zero}" y2="${zero}" stroke="#B8C2DA"/>`;
+nc.forEach((v,i)=>{const x=6+i*gap,hh=Math.max(Math.abs(v)*sc,1.5),y=v>=0?zero-hh:zero;
+h+=`<rect x="${x}" y="${y}" width="${bw}" height="${hh}" rx="3" fill="${v<0?(v<-100?'#E5484D':'#8FA2D4'):'#2878FF'}"/>`;
+if(Math.abs(v)>=25)h+=`<text x="${x+bw/2}" y="${v>=0?y-3:y+hh+10}" font-size="9" text-anchor="middle" font-weight="700" fill="#101B35">${v>0?'+':''}${v}K</text>`;
+h+=`<text x="${x+bw/2}" y="182" font-size="8" text-anchor="middle" fill="#5B6785">${q[i]}</text>`});
+s.innerHTML=h;
+// hbar helper
+const hb=(id,d,max,u)=>$(id).innerHTML=d.map(([n,v])=>`<div class="hb"><span>${n}</span><span class="t"><i style="width:${v/max*100}%"></i></span><span>${u=='K'?'≈'+v:'≈'+v.toFixed(2)}</span></div>`).join('');
+hb('rs',[['Quit',.49],['Retirement – voluntary',.32],['Termination',.15],['Transfer out – indiv.',.125],['Other separation',.065],['Retirement – early',.028]],.5,'M');
+hb('ag',[['Veterans Affairs',.20],['Army',.128],['Air Force',.105],['Navy',.103],['Homeland Security',.097],['Defense',.093]],.2,'M');
+hb('ac',[['New hire – competitive',.58],['New hire – excepted',.50],['Transfer in – indiv.',.05],['Transfer in – mass',.04]],.58,'M');
+hb('hc',[['Veterans Affairs',.45],['Homeland Security',.23],['Navy',.20],['Army',.185],['Air Force',.15],['Defense',.14]],.45,'M');
+const cols=(id,d,max,u)=>$(id).innerHTML=d.map(([n,v])=>`<div><b>≈${v}</b><i style="height:${v/max*100}px"></i>${n}</div>`).join('');
+cols('tn',[['20+',.31],['<1 yr',.24],['10–19',.22],['1–2',.20],['5–9',.165],['3–4',.105]].map(([n,v])=>[n,v]),.31,'M');
+cols('aa',[['25–29',180],['30–34',170],['20–24',158],['35–39',153],['40–44',138],['45–49',108],['50–54',97],['55–59',75],['60–64',42],['65+',30]],180,'K');
+// fix col heights (px of 120 max)
+document.querySelectorAll('.cols i').forEach(e=>{e.style.height=(parseFloat(e.style.height)/100*115)+'px'});
+// donut
+const dd=[['Administrative','765K',37.8,'#101B35'],['Professional','582K',28.74,'#2878FF'],['Clerical','228K',11.1,'#36D6E7'],['Technical','204K',10.06,'#7FA8FF'],['Blue collar','167K',8.26,'#A9B6D3'],['Other white collar','79K',3.9,'#D3DBEC']];
+let a=0,g=[];dd.forEach(x=>{g.push(`${x[3]} ${a}% ${a+x[2]}%`);a+=x[2]});
+$('dn').style.background=`conic-gradient(${g.join(',')})`;
+$('dl').innerHTML=dd.map(x=>`<div><i style="background:${x[3]}"></i>${x[0]} <b>${x[1]}</b> (${x[2]}%)</div>`).join('');
+</script></body></html>
